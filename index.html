@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Trade Master AI — Signal Analyzer</title>
+<meta name="theme-color" content="#0a0e1a">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ROOT / RESET
+============================================================ */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg-0:#0a0e1a;
+  --bg-1:#0f172a;
+  --glass:rgba(255,255,255,0.045);
+  --glass-strong:rgba(255,255,255,0.08);
+  --border:rgba(255,255,255,0.09);
+  --border-soft:rgba(255,255,255,0.06);
+  --text-1:#eef2f8;
+  --text-2:#94a3b8;
+  --text-3:#5b6b84;
+  --neon-green:#00ffa8;
+  --neon-green-soft:rgba(0,255,168,0.14);
+  --neon-red:#ff3366;
+  --neon-red-soft:rgba(255,51,102,0.14);
+  --accent-a:#7c5cff;
+  --accent-b:#00d4ff;
+  --radius-lg:22px;
+  --radius-md:16px;
+  --radius-sm:10px;
+  --ease:cubic-bezier(.4,0,.2,1);
+  --font-display:'Orbitron',sans-serif;
+  --font-body:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;background:var(--bg-0);}
+body{
+  font-family:var(--font-body);
+  color:var(--text-1);
+  overflow-x:hidden;
+  min-height:100vh;
+  min-height:100dvh;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(124,92,255,0.18), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(0,212,255,0.09), transparent),
+    linear-gradient(180deg,#0f172a 0%, #0a0e1a 60%, #070a12 100%);
+  position:relative;
+}
+::selection{background:var(--accent-a);color:#fff;}
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:10px;}
+
+/* ============================================================
+   BACKGROUND CANVAS (particle network)
+============================================================ */
+#bgCanvas{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  opacity:0.55;
+  pointer-events:none;
+}
+
+/* ============================================================
+   LAYOUT
+============================================================ */
+.app-shell{
+  position:relative;
+  z-index:1;
+  max-width:480px;
+  margin:0 auto;
+  min-height:100vh;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  padding:18px 16px 10px;
+}
+
+/* ============================================================
+   HEADER
+============================================================ */
+.app-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:6px 4px 18px;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.brand-logo{
+  width:42px;height:42px;
+  border-radius:13px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+  background:linear-gradient(145deg, rgba(124,92,255,0.25), rgba(0,212,255,0.15));
+  border:1px solid var(--border);
+  box-shadow:0 0 22px rgba(124,92,255,0.35), inset 0 0 12px rgba(124,92,255,0.15);
+}
+.brand-logo svg{width:24px;height:24px;color:var(--accent-b);filter:drop-shadow(0 0 6px rgba(0,212,255,0.7));}
+.brand-text h1{
+  font-family:var(--font-display);
+  font-size:16.5px;
+  font-weight:700;
+  letter-spacing:0.5px;
+  line-height:1.1;
+  background:linear-gradient(90deg,#fff,#b9c4ff);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+.brand-text p{
+  font-size:10.5px;
+  color:var(--text-3);
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  margin-top:2px;
+  font-weight:600;
+}
+.live-badge{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  background:var(--glass);
+  border:1px solid var(--border-soft);
+  padding:6px 10px;
+  border-radius:999px;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:0.8px;
+  color:var(--text-2);
+  font-family:var(--font-mono);
+}
+.live-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--neon-green);
+  box-shadow:0 0 8px var(--neon-green);
+  animation:pulseDot 1.4s ease-in-out infinite;
+}
+@keyframes pulseDot{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:0.4;transform:scale(0.75);}
+}
+
+/* ============================================================
+   MAIN CARD (glassmorphism)
+============================================================ */
+.main-card{
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  padding:22px 18px 24px;
+  backdrop-filter:blur(20px) saturate(140%);
+  -webkit-backdrop-filter:blur(20px) saturate(140%);
+  box-shadow:0 20px 50px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+  position:relative;
+  overflow:hidden;
+}
+.main-card::before{
+  content:'';
+  position:absolute;
+  top:-2px;left:-2px;right:-2px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(124,92,255,0.6),rgba(0,212,255,0.6),transparent);
+}
+.field-label{
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:1.3px;
+  text-transform:uppercase;
+  color:var(--text-3);
+  margin-bottom:10px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.field-label svg{width:13px;height:13px;opacity:0.7;}
+
+/* ============================================================
+   CUSTOM SELECT / DROPDOWN
+============================================================ */
+.select-wrapper{position:relative;margin-bottom:22px;}
+.custom-select{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:rgba(255,255,255,0.035);
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  padding:15px 16px;
+  color:var(--text-1);
+  font-size:15px;
+  font-weight:600;
+  cursor:pointer;
+  transition:border-color .25s var(--ease), box-shadow .25s var(--ease), background .25s var(--ease);
+}
+.custom-select:active{transform:scale(0.99);}
+.custom-select.open{
+  border-color:rgba(124,92,255,0.6);
+  box-shadow:0 0 0 3px rgba(124,92,255,0.12);
+  background:rgba(124,92,255,0.06);
+}
+.select-left{display:flex;align-items:center;gap:11px;}
+.asset-icon-dot{
+  width:30px;height:30px;
+  border-radius:9px;
+  background:linear-gradient(145deg, rgba(124,92,255,0.35), rgba(0,212,255,0.2));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);
+  font-size:9px;font-weight:800;color:#dfe6ff;
+  border:1px solid var(--border);
+  letter-spacing:-0.5px;
+}
+.chevron{width:18px;height:18px;color:var(--text-2);transition:transform .3s var(--ease);}
+.custom-select.open .chevron{transform:rotate(180deg);color:var(--accent-b);}
+
+.select-dropdown{
+  position:absolute;
+  top:calc(100% + 8px);
+  left:0;right:0;
+  background:#121a2e;
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  box-shadow:0 20px 45px rgba(0,0,0,0.55);
+  max-height:0;
+  overflow:hidden;
+  opacity:0;
+  z-index:40;
+  transform:translateY(-8px);
+  transition:max-height .3s var(--ease), opacity .25s var(--ease), transform .25s var(--ease);
+}
+.select-dropdown.open{
+  max-height:280px;
+  opacity:1;
+  transform:translateY(0);
+  overflow-y:auto;
+}
+.select-dropdown ul{list-style:none;padding:6px;}
+.select-option{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:12px 10px;
+  border-radius:10px;
+  cursor:pointer;
+  font-size:14px;
+  font-weight:600;
+  color:var(--text-2);
+  transition:background .2s var(--ease), color .2s var(--ease);
+}
+.select-option:hover, .select-option.active{
+  background:rgba(124,92,255,0.14);
+  color:#fff;
+}
+.select-option.active{color:var(--accent-b);}
+.select-option .mini-dot{
+  width:24px;height:24px;border-radius:7px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid var(--border-soft);
+  display:flex;align-items:center;justify-content:center;
+  font-size:8px;font-weight:800;font-family:var(--font-mono);
+  color:#c7cfe8;
+}
+.otc-tag{
+  margin-left:auto;
+  font-size:9px;
+  padding:2px 6px;
+  border-radius:5px;
+  background:rgba(0,255,168,0.12);
+  color:var(--neon-green);
+  font-weight:800;
+  letter-spacing:0.5px;
+}
+
+/* ============================================================
+   TIMEFRAME PILLS
+============================================================ */
+.pill-group{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:9px;
+  margin-bottom:24px;
+}
+.pill{
+  padding:13px 0;
+  text-align:center;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:rgba(255,255,255,0.03);
+  color:var(--text-2);
+  font-family:var(--font-mono);
+  font-weight:700;
+  font-size:13.5px;
+  letter-spacing:0.5px;
+  cursor:pointer;
+  transition:all .25s var(--ease);
+  position:relative;
+}
+.pill:active{transform:scale(0.95);}
+.pill.active{
+  color:#0a0e1a;
+  background:linear-gradient(135deg,var(--accent-b),var(--accent-a));
+  border-color:transparent;
+  box-shadow:0 0 20px rgba(0,212,255,0.45), 0 0 8px rgba(124,92,255,0.4);
+}
+
+/* ============================================================
+   ANALYZE BUTTON
+============================================================ */
+.analyze-btn{
+  width:100%;
+  position:relative;
+  padding:19px 20px;
+  border:none;
+  border-radius:var(--radius-md);
+  background:linear-gradient(135deg,#7c5cff 0%, #00d4ff 100%);
+  color:#04070f;
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:15.5px;
+  letter-spacing:1.2px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  cursor:pointer;
+  overflow:hidden;
+  isolation:isolate;
+  box-shadow:0 10px 35px rgba(124,92,255,0.4), 0 0 0 1px rgba(255,255,255,0.08) inset;
+  transition:transform .18s var(--ease), box-shadow .3s var(--ease);
+  animation:btnBreathe 3s ease-in-out infinite;
+}
+@keyframes btnBreathe{
+  0%,100%{box-shadow:0 10px 35px rgba(124,92,255,0.35), 0 0 0 1px rgba(255,255,255,0.08) inset;}
+  50%{box-shadow:0 10px 46px rgba(0,212,255,0.55), 0 0 0 1px rgba(255,255,255,0.12) inset;}
+}
+.analyze-btn:active{transform:scale(0.97);}
+.analyze-btn svg{width:21px;height:21px;position:relative;z-index:2;}
+.analyze-btn span{position:relative;z-index:2;}
+.analyze-btn::after{
+  content:'';
+  position:absolute;
+  top:0;left:-60%;
+  width:50%;height:100%;
+  background:linear-gradient(120deg, transparent, rgba(255,255,255,0.5), transparent);
+  transform:skewX(-20deg);
+  animation:shine 2.6s ease-in-out infinite;
+  z-index:1;
+}
+@keyframes shine{
+  0%{left:-60%;}
+  50%{left:130%;}
+  100%{left:130%;}
+}
+
+/* ============================================================
+   LOADING STATE
+============================================================ */
+.loading-state{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:26px 6px 10px;
+  text-align:center;
+}
+.radar-scanner{
+  width:120px;height:120px;
+  position:relative;
+  margin-bottom:26px;
+  display:flex;align-items:center;justify-content:center;
+}
+.radar-ring{
+  position:absolute;
+  border-radius:50%;
+  border:1.5px solid rgba(0,212,255,0.5);
+}
+.radar-ring.r1{width:40%;height:40%;animation:radarPulse 2.4s ease-out infinite;}
+.radar-ring.r2{width:70%;height:70%;animation:radarPulse 2.4s ease-out infinite;animation-delay:.5s;}
+.radar-ring.r3{width:100%;height:100%;animation:radarPulse 2.4s ease-out infinite;animation-delay:1s;}
+@keyframes radarPulse{
+  0%{transform:scale(0.5);opacity:0.9;}
+  100%{transform:scale(1.15);opacity:0;}
+}
+.radar-core{
+  position:absolute;
+  width:56px;height:56px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, rgba(124,92,255,0.5), rgba(0,212,255,0.15));
+  border:1px solid rgba(255,255,255,0.15);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 30px rgba(0,212,255,0.4);
+}
+.radar-core svg{width:26px;height:26px;color:#e6f6ff;animation:spinSlow 1.6s linear infinite;}
+@keyframes spinSlow{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+.loading-text{
+  font-size:13.5px;
+  font-weight:600;
+  color:var(--text-2);
+  min-height:20px;
+  font-family:var(--font-mono);
+  letter-spacing:0.3px;
+  transition:opacity .2s ease;
+}
+.loading-progress{
+  width:100%;
+  max-width:260px;
+  height:4px;
+  border-radius:4px;
+  background:rgba(255,255,255,0.06);
+  margin-top:18px;
+  overflow:hidden;
+}
+.loading-progress-fill{
+  height:100%;
+  width:0%;
+  border-radius:4px;
+  background:linear-gradient(90deg,var(--accent-a),var(--accent-b));
+  box-shadow:0 0 10px rgba(0,212,255,0.6);
+  transition:width .3s linear;
+}
+
+/* ============================================================
+   RESULT STATE
+============================================================ */
+.result-state{padding-top:6px;}
+.result-card{
+  border-radius:var(--radius-md);
+  padding:26px 20px 22px;
+  text-align:center;
+  border:1px solid var(--border);
+  background:rgba(255,255,255,0.02);
+  position:relative;
+  overflow:hidden;
+  margin-bottom:16px;
+  animation:resultIn .45s var(--ease);
+}
+@keyframes resultIn{
+  from{opacity:0;transform:translateY(14px) scale(0.97);}
+  to{opacity:1;transform:translateY(0) scale(1);}
+}
+.result-card.call{box-shadow:0 0 0 1px rgba(0,255,168,0.35), 0 20px 60px rgba(0,255,168,0.15);}
+.result-card.put{box-shadow:0 0 0 1px rgba(255,51,102,0.35), 0 20px 60px rgba(255,51,102,0.15);}
+.result-card.call::before{background:radial-gradient(circle at 50% 0%, rgba(0,255,168,0.18), transparent 60%);}
+.result-card.put::before{background:radial-gradient(circle at 50% 0%, rgba(255,51,102,0.18), transparent 60%);}
+.result-card::before{content:'';position:absolute;inset:0;pointer-events:none;}
+
+.result-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 26px;
+  border-radius:14px;
+  font-family:var(--font-display);
+  font-weight:900;
+  font-size:26px;
+  letter-spacing:2px;
+  margin-bottom:14px;
+  position:relative;
+  z-index:1;
+}
+.result-badge.call{
+  color:var(--neon-green);
+  background:var(--neon-green-soft);
+  text-shadow:0 0 18px rgba(0,255,168,0.7);
+  box-shadow:inset 0 0 0 1px rgba(0,255,168,0.35);
+}
+.result-badge.put{
+  color:var(--neon-red);
+  background:var(--neon-red-soft);
+  text-shadow:0 0 18px rgba(255,51,102,0.7);
+  box-shadow:inset 0 0 0 1px rgba(255,51,102,0.35);
+}
+.result-badge svg{width:28px;height:28px;filter:drop-shadow(0 0 10px currentColor);}
+.result-sub{font-size:13px;color:var(--text-2);margin-bottom:20px;position:relative;z-index:1;}
+.result-sub strong{color:var(--text-1);font-weight:700;}
+
+.confidence-wrap{margin-bottom:20px;position:relative;z-index:1;}
+.confidence-label{
+  display:flex;justify-content:space-between;
+  font-size:11px;font-weight:700;letter-spacing:0.5px;
+  color:var(--text-3);text-transform:uppercase;margin-bottom:8px;
+}
+.confidence-label span:last-child{font-family:var(--font-mono);color:var(--text-1);font-size:13px;}
+.confidence-bar{height:7px;border-radius:8px;background:rgba(255,255,255,0.06);overflow:hidden;}
+.confidence-fill{
+  height:100%;border-radius:8px;width:0%;
+  transition:width 1s cubic-bezier(.16,1,.3,1);
+}
+.confidence-fill.call{background:linear-gradient(90deg,#00c37f,var(--neon-green));box-shadow:0 0 12px rgba(0,255,168,0.7);}
+.confidence-fill.put{background:linear-gradient(90deg,#c72452,var(--neon-red));box-shadow:0 0 12px rgba(255,51,102,0.7);}
+
+.result-meta{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  position:relative;z-index:1;
+}
+.meta-item{
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border-soft);
+  border-radius:12px;
+  padding:11px 8px;
+}
+.meta-label{display:block;font-size:9.5px;color:var(--text-3);letter-spacing:1px;text-transform:uppercase;font-weight:700;margin-bottom:5px;}
+.meta-value{font-family:var(--font-mono);font-size:14.5px;font-weight:700;color:var(--text-1);}
+
+.reset-btn{
+  width:100%;
+  padding:16px;
+  border-radius:var(--radius-md);
+  background:rgba(255,255,255,0.05);
+  border:1px solid var(--border);
+  color:var(--text-1);
+  font-weight:700;
+  font-size:14px;
+  letter-spacing:0.5px;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  transition:background .25s var(--ease), transform .18s var(--ease), border-color .25s var(--ease);
+}
+.reset-btn:hover{background:rgba(255,255,255,0.09);border-color:rgba(124,92,255,0.4);}
+.reset-btn:active{transform:scale(0.97);}
+.reset-btn svg{width:17px;height:17px;}
+
+/* ============================================================
+   HISTORY
+============================================================ */
+.history-section{margin-top:20px;}
+.history-title{
+  font-size:11.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;
+  color:var(--text-3);margin:0 4px 10px;
+}
+.history-list{list-style:none;display:flex;flex-direction:column;gap:8px;}
+.history-item{
+  display:flex;align-items:center;gap:12px;
+  background:var(--glass);
+  border:1px solid var(--border-soft);
+  border-radius:13px;
+  padding:11px 13px;
+  font-size:12.5px;
+  animation:resultIn .35s var(--ease);
+}
+.history-badge{
+  width:34px;height:34px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.history-badge.call{background:var(--neon-green-soft);color:var(--neon-green);}
+.history-badge.put{background:var(--neon-red-soft);color:var(--neon-red);}
+.history-badge svg{width:17px;height:17px;}
+.history-info{flex:1;min-width:0;}
+.history-asset{font-weight:700;color:var(--text-1);font-size:13px;}
+.history-sub{color:var(--text-3);font-size:11px;margin-top:1px;font-family:var(--font-mono);}
+.history-conf{font-family:var(--font-mono);font-weight:700;font-size:12.5px;color:var(--text-2);}
+
+/* ============================================================
+   FOOTER
+============================================================ */
+.app-footer{
+  margin-top:auto;
+  padding:26px 10px 6px;
+  text-align:center;
+}
+.disclaimer{
+  font-size:9.5px;
+  line-height:1.5;
+  color:var(--text-3);
+  opacity:0.65;
+  letter-spacing:0.2px;
+}
+
+/* ============================================================
+   UTILITY
+============================================================ */
+.hidden{display:none !important;}
+.fade-in{animation:fadeIn .35s var(--ease);}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+@media (max-width:360px){
+  .main-card{padding:18px 14px 20px;}
+  .result-badge{font-size:22px;padding:10px 18px;}
+  .brand-text h1{font-size:15px;}
+}
+@media (min-width:481px){
+  .app-shell{padding-top:30px;}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div class="app-shell">
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L3 7v6c0 5 4 8.5 9 9 5-.5 9-4 9-9V7l-9-5z" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M8.5 12.5l2.4 2.4L15.8 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Trade Master AI</h1>
+        <p>Signal Analyzer</p>
+      </div>
+    </div>
+    <div class="live-badge"><span class="live-dot"></span><span id="clockTime">00:00:00</span></div>
+  </header>
+
+  <!-- ===================== MAIN CARD ===================== -->
+  <main class="main-card">
+
+    <!-- Asset Select -->
+    <div class="select-wrapper">
+      <label class="field-label">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l3-8 4 16 3-8h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Select Trading Asset
+      </label>
+      <button type="button" class="custom-select" id="assetSelectBtn">
+        <span class="select-left">
+          <span class="asset-icon-dot" id="assetIconDot">EU</span>
+          <span id="selectedAssetText">EUR/USD OTC</span>
+        </span>
+        <svg class="chevron" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="select-dropdown" id="assetDropdown">
+        <ul id="assetList"></ul>
+      </div>
+    </div>
+
+    <!-- Timeframe -->
+    <div>
+      <label class="field-label">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Timeframe
+      </label>
+      <div class="pill-group" id="timeframeGroup">
+        <button class="pill active" data-tf="S3" data-sec="3">S3</button>
+        <button class="pill" data-tf="S5" data-sec="5">S5</button>
+        <button class="pill" data-tf="M1" data-sec="60">M1</button>
+        <button class="pill" data-tf="M2" data-sec="120">M2</button>
+      </div>
+    </div>
+
+    <!-- Idle: Analyze Button -->
+    <div id="idleActions">
+      <button class="analyze-btn" id="analyzeBtn">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11 6a5 5 0 0 1 5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>ANALYZE MARKET</span>
+      </button>
+    </div>
+
+    <!-- Loading State -->
+    <div class="loading-state hidden" id="loadingState">
+      <div class="radar-scanner">
+        <div class="radar-ring r1"></div>
+        <div class="radar-ring r2"></div>
+        <div class="radar-ring r3"></div>
+        <div class="radar-core">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 3v9l6 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+      <p class="loading-text" id="loadingText">Fetching live OTC data...</p>
+      <div class="loading-progress"><div class="loading-progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <!-- Result State -->
+    <div class="result-state hidden" id="resultState">
+      <div class="result-card" id="resultCard">
+        <div class="result-badge" id="resultBadge">
+          <svg id="resultIcon" viewBox="0 0 24 24" fill="none"><path d="M12 19V5M12 5l-6 6M12 5l6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="resultDirection">CALL</span>
+        </div>
+        <p class="result-sub">Signal generated for <strong id="resultAsset">EUR/USD OTC</strong> · <strong id="resultTf">M1</strong></p>
+
+        <div class="confidence-wrap">
+          <div class="confidence-label"><span>AI Confidence Score</span><span id="confidenceValue">0%</span></div>
+          <div class="confidence-bar"><div class="confidence-fill" id="confidenceFill"></div></div>
+        </div>
+
+        <div class="result-meta">
+          <div class="meta-item">
+            <span class="meta-label">Entry Time</span>
+            <span class="meta-value" id="entryTime">--:--:--</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Expiry</span>
+            <span class="meta-value" id="expiryTf">M1</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="reset-btn" id="resetBtn">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18 3v5h-5M6 21v-5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Generate New Signal
+      </button>
+    </div>
+
+  </main>
+
+  <!-- History -->
+  <section class="history-section hidden" id="historySection">
+    <h3 class="history-title">Recent Signals</h3>
+    <ul class="history-list" id="historyList"></ul>
+  </section>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="app-footer">
+    <p class="disclaimer">Disclaimer: This AI simulator generates random probabilities for educational and entertainment purposes. Not financial advice.</p>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ============================================================
+     TELEGRAM WEBAPP INTEGRATION
+  ============================================================ */
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if(tg){
+    try{
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor && tg.setHeaderColor('#0a0e1a');
+      tg.setBackgroundColor && tg.setBackgroundColor('#0a0e1a');
+    }catch(e){}
+  }
+  function haptic(type){
+    if(!tg || !tg.HapticFeedback) return;
+    try{
+      if(type === 'success' || type === 'error' || type === 'warning'){
+        tg.HapticFeedback.notificationOccurred(type);
+      } else {
+        tg.HapticFeedback.impactOccurred(type || 'light');
+      }
+    }catch(e){}
+  }
+
+  /* ============================================================
+     DATA
+  ============================================================ */
+  const ASSETS = [
+    { code:'EUR/USD OTC', abbr:'EU' },
+    { code:'GBP/JPY OTC', abbr:'GJ' },
+    { code:'USD/BRL OTC', abbr:'UB' },
+    { code:'AUD/CAD OTC', abbr:'AC' },
+    { code:'NZD/USD OTC', abbr:'NU' },
+    { code:'USD/JPY OTC', abbr:'UJ' },
+    { code:'EUR/JPY OTC', abbr:'EJ' },
+    { code:'GBP/USD OTC', abbr:'GU' },
+    { code:'USD/CHF OTC', abbr:'UC' },
+    { code:'AUD/JPY OTC', abbr:'AJ' }
+  ];
+
+  const LOADING_MESSAGES = [
+    'Fetching live OTC data...',
+    'Analyzing candle blocks...',
+    'Scanning support & resistance...',
+    'Cross-checking volatility index...',
+    'Calculating probability...',
+    'Finalizing AI signal...'
+  ];
+
+  /* ============================================================
+     STATE
+  ============================================================ */
+  let state = {
+    asset: ASSETS[0],
+    timeframe: 'S3',
+    seconds: 3,
+    isAnalyzing: false,
+    history: []
+  };
+
+  /* ============================================================
+     DOM REFS
+  ============================================================ */
+  const $ = (id) => document.getElementById(id);
+  const assetSelectBtn   = $('assetSelectBtn');
+  const assetDropdown    = $('assetDropdown');
+  const assetList        = $('assetList');
+  const selectedAssetText= $('selectedAssetText');
+  const assetIconDot     = $('assetIconDot');
+  const timeframeGroup   = $('timeframeGroup');
+  const idleActions      = $('idleActions');
+  const analyzeBtn       = $('analyzeBtn');
+  const loadingState     = $('loadingState');
+  const loadingText      = $('loadingText');
+  const progressFill     = $('progressFill');
+  const resultState      = $('resultState');
+  const resultCard       = $('resultCard');
+  const resultBadge      = $('resultBadge');
+  const resultIcon       = $('resultIcon');
+  const resultDirection  = $('resultDirection');
+  const resultAsset      = $('resultAsset');
+  const resultTf         = $('resultTf');
+  const confidenceValue  = $('confidenceValue');
+  const confidenceFill   = $('confidenceFill');
+  const entryTimeEl      = $('entryTime');
+  const expiryTfEl       = $('expiryTf');
+  const resetBtn         = $('resetBtn');
+  const historySection   = $('historySection');
+  const historyList      = $('historyList');
+  const clockTime        = $('clockTime');
+
+  /* ============================================================
+     ICONS (inline SVG strings)
+  ============================================================ */
+  const ICON_UP = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 19V5M12 5l-6 6M12 5l6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M12 19l-6-6M12 19l6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  /* ============================================================
+     RENDER: Asset Dropdown List
+  ============================================================ */
+  function renderAssetList(){
+    assetList.innerHTML = ASSETS.map((a, i) => `
+      <li class="select-option ${a.code === state.asset.code ? 'active' : ''}" data-index="${i}">
+        <span class="mini-dot">${a.abbr}</span>
+        <span>${a.code.replace(' OTC','')}</span>
+        <span class="otc-tag">OTC</span>
+      </li>
+    `).join('');
+  }
+  renderAssetList();
+
+  /* ============================================================
+     DROPDOWN INTERACTIONS
+  ============================================================ */
+  assetSelectBtn.addEventListener('click', () => {
+    const isOpen = assetDropdown.classList.contains('open');
+    assetDropdown.classList.toggle('open', !isOpen);
+    assetSelectBtn.classList.toggle('open', !isOpen);
+    haptic('light');
+  });
+
+  assetList.addEventListener('click', (e) => {
+    const li = e.target.closest('.select-option');
+    if(!li) return;
+    const idx = parseInt(li.dataset.index, 10);
+    state.asset = ASSETS[idx];
+    selectedAssetText.textContent = state.asset.code;
+    assetIconDot.textContent = state.asset.abbr;
+    renderAssetList();
+    assetDropdown.classList.remove('open');
+    assetSelectBtn.classList.remove('open');
+    haptic('light');
+  });
+
+  document.addEventListener('click', (e) => {
+    if(!assetSelectBtn.contains(e.target) && !assetDropdown.contains(e.target)){
+      assetDropdown.classList.remove('open');
+      assetSelectBtn.classList.remove('open');
+    }
+  });
+
+  /* ============================================================
+     TIMEFRAME PILL SELECTION
+  ============================================================ */
+  timeframeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.pill');
+    if(!btn) return;
+    timeframeGroup.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    state.timeframe = btn.dataset.tf;
+    state.seconds = parseInt(btn.dataset.sec, 10);
+    haptic('light');
+  });
+
+  /* ============================================================
+     CLOCK
+  ============================================================ */
+  function tickClock(){
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2,'0');
+    const mm = String(now.getMinutes()).padStart(2,'0');
+    const ss = String(now.getSeconds()).padStart(2,'0');
+    clockTime.textContent = `${hh}:${mm}:${ss}`;
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  /* ============================================================
+     ANALYZE FLOW
+  ============================================================ */
+  let loadingMsgInterval = null;
+  let progressTimeout = null;
+
+  analyzeBtn.addEventListener('click', () => {
+    if(state.isAnalyzing) return;
+    haptic('medium');
+    startAnalysis();
+  });
+
+  function startAnalysis(){
+    state.isAnalyzing = true;
+    idleActions.classList.add('hidden');
+    resultState.classList.add('hidden');
+    historySection.classList.add('hidden');
+    loadingState.classList.remove('hidden');
+    loadingState.classList.add('fade-in');
+
+    // total duration between 3000ms - 4000ms
+    const totalDuration = 3000 + Math.random() * 1000;
+    const startTime = performance.now();
+
+    // Cycle loading messages
+    let msgIndex = 0;
+    loadingText.textContent = LOADING_MESSAGES[0];
+    loadingMsgInterval = setInterval(() => {
+      msgIndex = (msgIndex + 1) % LOADING_MESSAGES.length;
+      loadingText.style.opacity = 0;
+      setTimeout(() => {
+        loadingText.textContent = LOADING_MESSAGES[msgIndex];
+        loadingText.style.opacity = 1;
+      }, 180);
+    }, totalDuration / LOADING_MESSAGES.length);
+
+    // Animate progress bar smoothly
+    function animateProgress(now){
+      const elapsed = now - startTime;
+      const pct = Math.min(100, (elapsed / totalDuration) * 100);
+      progressFill.style.width = pct + '%';
+      if(elapsed < totalDuration){
+        requestAnimationFrame(animateProgress);
+      }
+    }
+    requestAnimationFrame(animateProgress);
+
+    progressTimeout = setTimeout(() => {
+      clearInterval(loadingMsgInterval);
+      finishAnalysis();
+    }, totalDuration);
+  }
+
+  function finishAnalysis(){
+    const direction = Math.random() > 0.5 ? 'CALL' : 'PUT';
+    const confidence = Math.floor(70 + Math.random() * 28); // 70 - 97
+
+    // compute entry time
+    const now = new Date();
+    const entry = new Date(now.getTime() + state.seconds * 1000);
+    const hh = String(entry.getHours()).padStart(2,'0');
+    const mm = String(entry.getMinutes()).padStart(2,'0');
+    const ss = String(entry.getSeconds()).padStart(2,'0');
+    const entryStr = `${hh}:${mm}:${ss}`;
+
+    renderResult(direction, confidence, entryStr);
+    pushHistory(direction, confidence);
+
+    loadingState.classList.add('hidden');
+    progressFill.style.width = '0%';
+    resultState.classList.remove('hidden');
+    resultState.classList.add('fade-in');
+    historySection.classList.remove('hidden');
+
+    state.isAnalyzing = false;
+    haptic(direction === 'CALL' ? 'success' : 'error');
+  }
+
+  function renderResult(direction, confidence, entryStr){
+    const isCall = direction === 'CALL';
+
+    resultCard.className = 'result-card ' + (isCall ? 'call' : 'put');
+    resultBadge.className = 'result-badge ' + (isCall ? 'call' : 'put');
+    resultIcon.outerHTML = (isCall ? ICON_UP : ICON_DOWN).replace('<svg', '<svg id="resultIcon"');
+    resultDirection.textContent = isCall ? 'CALL (UP)' : 'PUT (DOWN)';
+
+    resultAsset.textContent = state.asset.code;
+    resultTf.textContent = state.timeframe;
+    expiryTfEl.textContent = state.timeframe;
+    entryTimeEl.textContent = entryStr;
+
+    confidenceValue.textContent = confidence + '%';
+    confidenceFill.className = 'confidence-fill ' + (isCall ? 'call' : 'put');
+    confidenceFill.style.width = '0%';
+    requestAnimationFrame(() => {
+      setTimeout(() => { confidenceFill.style.width = confidence + '%'; }, 60);
+    });
+  }
+
+  function pushHistory(direction, confidence){
+    const time = new Date();
+    const hh = String(time.getHours()).padStart(2,'0');
+    const mm = String(time.getMinutes()).padStart(2,'0');
+    state.history.unshift({
+      asset: state.asset.code,
+      tf: state.timeframe,
+      direction,
+      confidence,
+      time: `${hh}:${mm}`
+    });
+    state.history = state.history.slice(0, 5);
+    renderHistory();
+  }
+
+  function renderHistory(){
+    historyList.innerHTML = state.history.map(h => {
+      const isCall = h.direction === 'CALL';
+      return `
+        <li class="history-item">
+          <div class="history-badge ${isCall ? 'call' : 'put'}">${isCall ? ICON_UP : ICON_DOWN}</div>
+          <div class="history-info">
+            <div class="history-asset">${h.asset}</div>
+            <div class="history-sub">${h.tf} · ${h.time}</div>
+          </div>
+          <div class="history-conf">${h.confidence}%</div>
+        </li>
+      `;
+    }).join('');
+  }
+
+  /* ============================================================
+     RESET
+  ============================================================ */
+  resetBtn.addEventListener('click', () => {
+    haptic('light');
+    resultState.classList.add('hidden');
+    idleActions.classList.remove('hidden');
+    idleActions.classList.add('fade-in');
+  });
+
+  /* ============================================================
+     BACKGROUND PARTICLE NETWORK
+  ============================================================ */
+  const canvas = $('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let W, H;
+
+  function resizeCanvas(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  function initParticles(){
+    const count = Math.min(55, Math.floor((W * H) / 18000));
+    particles = Array.from({ length: count }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      r: Math.random() * 1.6 + 0.6
+    }));
+  }
+  function drawParticles(){
+    ctx.clearRect(0, 0, W, H);
+    for(let i = 0; i < particles.length; i++){
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      if(p.x < 0 || p.x > W) p.vx *= -1;
+      if(p.y < 0 || p.y > H) p.vy *= -1;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(124,150,255,0.55)';
+      ctx.fill();
+
+      for(let j = i + 1; j < particles.length; j++){
+        const q = particles[j];
+        const dx = p.x - q.x, dy = p.y - q.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if(dist < 120){
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.strokeStyle = `rgba(0,212,255,${0.12 * (1 - dist / 120)})`;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(drawParticles);
+  }
+
+  resizeCanvas();
+  initParticles();
+  drawParticles();
+  window.addEventListener('resize', () => { resizeCanvas(); initParticles(); });
+
+})();
+</script>
+</body>
+</html>
